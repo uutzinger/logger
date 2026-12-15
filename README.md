@@ -7,13 +7,16 @@ Logger provides simple logging (`Print` output macros, defaulting to `Serial`) w
 - `LOGI` (Info)
 - `LOGW` (Warning)
 - `LOGE` (Error)
-- `LOGD` (Debug, only if `#def DEBUG`)
+- `LOGD` (Debug, only if `LOGGER_ENABLE_DEBUG` (or legacy `DEBUG`) is defined)
 - `LOGIS`, `LOGIC`, `LOGIE`
 
 functions.
 
-The formatter supports standard `printf` specifiers such as `%d`, `%ld`, `%u`, `%x`, `%f`, `%c`, `%s`, and `%p`.
-The custom `%b` specifier prints the low 8 bits of the supplied value as a binary string.
+By default the platform `vsnprintf()` is used, so the usual `printf` specifiers work (what is available depends on the platform, e.g. AVR has no `%f` unless the sketch links the full printf library). With GCC the log functions are checked against their format strings at compile time.
+
+The optional `%b` specifier (see *Build options*) prints a fixed-width binary string: 8 bits by default (`%b`, `%hhb`), `%hb` = 16 bits, `%lb` = `long`, `%llb` = 64 bits. It supports the `-` and `0` flags and a width, e.g. `%016hb`. With this formatter `%n` and unsupported specifiers (e.g. `%ls`, `%1$d`) are printed literally, along with every later specifier in that message.
+
+Each line is built in one buffer and written with a single `write()`. Lines longer than the buffer end in `...`.
 
 In your main program you set the level with: 
 ```
@@ -54,15 +57,30 @@ before including `logger.h`. In that mode `LOG`, `LOGln`, `logPrint`, and `logPr
 # Implementation
 The library uses compact macros as log-level gates. This avoids formatting the log text when the log level is not met.
 
-For portability, it implements its own `printf`-style formatting and includes a `%b` formatter. If code size is more important than `%b` support, define
-```
-#define LOGGER_USE_SIMPLE_VSNPRINTF
-```
-before including `logger.h` to use the platform `vsnprintf()` formatter directly.
+# Build options
+These options affect `logger.cpp`, which is compiled separately from your sketch, so set them as compiler flags (PlatformIO `build_flags`, or Arduino `compiler.cpp.extra_flags` / `build.extra_flags`), not with `#define` in the sketch.
+
+| Option | Default | Effect |
+|---|---|---|
+| `LOGGER_ENABLE_BINARY` | off | Use the built-in formatter that adds `%b`. Costs about 4 KB flash on AVR and disables compile-time format checking. Without it the platform `vsnprintf()` is used. |
+| `LOGGER_BUFFER_SIZE` | 96 (AVR), 128 (ESP8266), 256 (others) | Bytes of stack used for each log line. Longer lines are truncated with `...`. |
+| `LOGGER_USE_FLASH_STRINGS` | 1 on AVR/ESP8266, 0 elsewhere | `LOGE/LOGW/LOGI/LOGD/LOGIS/LOGIC/LOGIE` keep their format string and level name in flash with `F()`. The format must then be a string literal; set to `0` to pass a variable. |
+| `LOGGER_ENABLE_DEBUG` | off | Compile `LOGD` (legacy `DEBUG` also works). |
+
+`LOG()`/`LOGln()` pass their arguments through unchanged. Use `LOG(F("text %d\n"), value)` to keep their format string in flash. The flash-string overloads of `logPrint*`/`logVPrint*` need both level and format to be `F()` strings when a level is given.
+
+On AVR/ESP8266 with `LOGGER_ENABLE_BINARY`, a flash format string is copied to the stack (`LOGGER_BUFFER_SIZE` bytes) before parsing.
+
+Migration from v2.x: `%b` now needs `-DLOGGER_ENABLE_BINARY`, and the old `LOGGER_USE_SIMPLE_VSNPRINTF` is no longer needed (simple `vsnprintf()` is the default).
 
 # Installation
 url=https://github.com/uutzinger/logger
 or use the Arduino library manager.
+
+# Examples
+See the `examples` folder: `BasicLogging`, `CustomOutput`, `WrapperFunction` and `BinaryOutput`.
+
+Host-side tests (no hardware needed) live in `extras/tests`; run `extras/tests/run_tests.sh`.
 
 # Example Use
 ```
@@ -123,4 +141,4 @@ OpenAI Codex
 
 # License
 
-See [LICENSE](LICENSE.md).
+See [License](License.txt).

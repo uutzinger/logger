@@ -1,5 +1,24 @@
 # Changelog
 
+## v3.0.0 - 2026-12-15
+- removed appendCharToBuffer
+- added logVPrintTo, logVPrintlnTo, logVPrintLevelTo
+- fixed build errors and made `va_list` handling portable (`va_copy`)
+- removed `%n` support (it wrote through caller-supplied pointers)
+- unsupported or unknown format specifiers (e.g. `%ls`, `%1$d`) are now printed literally and all later specifiers in that message are printed literally too, so arguments are never misread
+- each log line (prefix, message, newline) is built in one buffer and sent with a single `write()` so lines from different tasks do not interleave
+- messages longer than the buffer now end in `...`
+- `%b` now honors length modifiers (`%b`/`%hhb` = 8 bits, `%hb` = 16, `%lb` = `long`, `%llb` = 64), plus `-`/`0` flags and width
+- added `LOGGER_ENABLE_DEBUG` to enable `LOGD`; the `DEBUG` macro still works
+- **Breaking:** the platform `vsnprintf()` is now the default formatter; the custom formatter with `%b` is opt-in with the `LOGGER_ENABLE_BINARY` build flag (`LOGGER_USE_SIMPLE_VSNPRINTF` is obsolete)
+- formatted directly into the line buffer: no 256-byte chunk buffer, total stack per call drops from about 600 bytes to the line buffer size
+- added configurable `LOGGER_BUFFER_SIZE` (defaults: 96 on AVR, 128 on ESP8266, 256 elsewhere)
+- added flash-string (`F()`) overloads of all `logPrint*`/`logVPrint*` functions; on AVR and ESP8266 the `LOGx` macros now keep format strings and level names in flash (`LOGGER_USE_FLASH_STRINGS`, the format must be a string literal)
+- log functions now carry `printf` format attributes for compile-time checks unless `LOGGER_ENABLE_BINARY` is set
+- added examples (`BasicLogging`, `CustomOutput`, `WrapperFunction`, `BinaryOutput`) and host-side tests in `extras/tests` (`run_tests.sh`)
+- keywords, library description and README license link updated
+- `logSetLevel()` clamps its argument to `LOG_LEVEL_DEBUG..LOG_LEVEL_NONE`
+
 ## v2.2.1 - 2026-08-01
 - Added destination-explicit `logVPrintLevellnTo()` so a library can format to a supplied `Print` without reading or changing the global logger output.
 
